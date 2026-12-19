@@ -16,7 +16,9 @@
 | WPF Manager `net8.0-windows` win-x64 | PASS — 0 errors, 0 warnings |
 | Patched upstream `RSBot.Core` Release | PASS — 0 errors; 131 pre-existing upstream warnings |
 | Patched upstream `RSBot.General` Release | PASS — 0 errors; 132 pre-existing upstream warnings |
-| Full patched OasisBot solution on Windows | NOT VERIFIED — workflow supplied, requires Windows runner |
+| Full patched OasisBot application + General on Windows | PASS — authoritative Windows CI run [50448195237](https://github.com/bnmyasser54-boop/DRS-Bot/actions/runs/50448195237), 0 errors (upstream warnings remain) |
+| Windows Named Pipe handshake tests | PASS — executed by Windows CI (valid/invalid token, protocol mismatch, wrong profile) |
+| Windows Lite packaging | PASS — CI produced and inspected `OasisManager-Lite-0.1.0.zip` |
 
 A successful compile proves syntax/reference compatibility only. It does **not** prove plugin loading, ACL behavior, persistence inside a running bot, UI embedding, profile isolation under multiple processes, or gameplay behavior.
 
@@ -42,7 +44,11 @@ PASS Secret redaction
 RESULT: 14/14 passed
 ```
 
-`tests/OasisManager.Tests/WindowsIpcTests.cs` is conditionally executed on Windows. It tests successful handshake plus wrong token, protocol version and profile over a real `NamedPipeServerStream` with `CurrentUserOnly`. It was compiled but **not run** here.
+`tests/OasisManager.Tests/WindowsIpcTests.cs` was compiled and **executed successfully on Windows CI**. It tests successful handshake plus wrong token, protocol version and profile over a real `NamedPipeServerStream` with `CurrentUserOnly`. It uses a strict test server, not the live OasisBot Bridge.
+
+Authoritative Windows CI run: https://github.com/bnmyasser54-boop/DRS-Bot/actions/runs/50448195237 — all steps succeeded, including upstream managed app/plugin build, tests, Bridge/Manager build and package inspection.
+
+Downloaded CI Lite SHA-256: `a34c172f4788db5673e1d4d4872f1ccab61e33fb6306c291479b8677da200473`. Archive inspection confirmed the entry EXE, runtimeconfig, Bridge and patched Core/General at their intended paths. This is not proof of live plugin loading or gameplay.
 
 ## Acceptance matrix
 
@@ -67,8 +73,8 @@ RESULT: 14/14 passed
 | 17 | Signature + hash before update | PASS (primitive tests) | RSA tamper and SHA tamper tests passed; trusted key absent, end-to-end disabled |
 | 18 | Unsafe archive entries rejected | PASS | Traversal/unexpected-file tests passed; symlink/reparse Windows test pending |
 | 19 | Failed update preserves version | NOT VERIFIED | Rollback code implemented; no signed package/restart test |
-| 20 | Lite/incremental intended contents | NOT VERIFIED | Packaging script asserts required/unsafe entries; Windows-produced archive must be inspected |
-| 21 | CI fails on tests/package errors | NOT VERIFIED | Windows workflow supplied; no workflow run in this sandbox |
+| 20 | Lite/incremental intended contents | PASS (Windows Lite) | CI archive inspected; required assemblies and paths present, no traversal entries. Local incremental archive inspected; signed incremental release still pending |
+| 21 | CI fails on tests/package errors | PASS | Workflow correctly failed on earlier defects, then all gates passed on run 50448195237 |
 | 22 | English/Arabic docs accurate | PASS | README + Arabic quick-start describe prerequisites and limitations |
 | 23 | Coverage reflects reality | PASS | Runtime coverage payload and docs distinguish implementation/verification |
 

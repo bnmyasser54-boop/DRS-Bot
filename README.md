@@ -2,7 +2,7 @@
 
 Local-first WPF Manager and authenticated Named Pipe Bridge for **OasisBot Portable 2.10.1**, pinned to commit `333392804c241197e4b6895cb21cb3f1bf747ad5`.
 
-> Status: implementation and Linux cross-build are available. Actual plugin loading, Windows Pipe ACLs, multi-process isolation and live gameplay are **not verified** until the Windows integration checklist is run. Read `docs/VERIFICATION.md` before using this build.
+> Status: Windows CI builds the pinned OasisBot app, patched General plugin, Bridge and WPF Manager successfully; 14 cross-platform tests and Windows Named Pipe tests pass. Actual plugin loading, multi-process profile isolation and live gameplay are **not verified** until the Windows integration checklist is run. Read `docs/VERIFICATION.md` before using this build.
 
 ## What is included
 
