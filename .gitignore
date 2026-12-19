@@ -1,0 +1,11 @@
+bin/
+obj/
+vendor/
+.vs/
+*.user
+*.suo
+TestResults/
+publish/
+official-bot/
+oasisbot/
+*.zip

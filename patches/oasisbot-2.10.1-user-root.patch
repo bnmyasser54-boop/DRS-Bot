@@ -1,0 +1,163 @@
+diff --git a/Library/RSBot.Core/Components/ProfileManager.cs b/Library/RSBot.Core/Components/ProfileManager.cs
+index c993999..e8aecdb 100644
+--- a/Library/RSBot.Core/Components/ProfileManager.cs
++++ b/Library/RSBot.Core/Components/ProfileManager.cs
+@@ -1,4 +1,4 @@
+-using System;
++﻿using System;
+ using System.Collections.ObjectModel;
+ using System.Collections.Specialized;
+ using System.IO;
+@@ -180,16 +180,16 @@ public class ProfileManager
+     /// <returns></returns>
+     public static string GetProfileConfigFileName()
+     {
+-        return Path.Combine(Kernel.BasePath, "User", "Profiles.rs");
++        return Path.Combine(UserPaths.Root, "User", "Profiles.rs");
+     }
+ 
+     public static string GetProfileFile(string profileName)
+     {
+-        return Path.Combine(Kernel.BasePath, "User", $"{profileName}.rs");
++        return Path.Combine(UserPaths.Root, "User", $"{profileName}.rs");
+     }
+ 
+     public static string GetProfileDirectory(string profileName)
+     {
+-        return Path.Combine(Kernel.BasePath, "User", profileName);
++        return Path.Combine(UserPaths.Root, "User", profileName);
+     }
+ }
+diff --git a/Library/RSBot.Core/Config/Config.cs b/Library/RSBot.Core/Config/Config.cs
+index b741ffe..8dcb59f 100644
+--- a/Library/RSBot.Core/Config/Config.cs
++++ b/Library/RSBot.Core/Config/Config.cs
+@@ -152,7 +152,20 @@ public class Config
+             index++;
+         }
+ 
+-        File.WriteAllLines(_path, serializedConfig);
++        var tempPath = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
++        try
++        {
++            File.WriteAllLines(tempPath, serializedConfig);
++            if (File.Exists(_path))
++                File.Replace(tempPath, _path, _path + ".bak", true);
++            else
++                File.Move(tempPath, _path);
++        }
++        finally
++        {
++            if (File.Exists(tempPath))
++                File.Delete(tempPath);
++        }
+     }
+ 
+     /// <summary>
+diff --git a/Library/RSBot.Core/Config/GeneralConfig.cs b/Library/RSBot.Core/Config/GeneralConfig.cs
+index 3b8726a..c4b340a 100644
+--- a/Library/RSBot.Core/Config/GeneralConfig.cs
++++ b/Library/RSBot.Core/Config/GeneralConfig.cs
+@@ -1,4 +1,4 @@
+-using System;
++﻿using System;
+ using System.IO;
+ 
+ namespace RSBot.Core;
+@@ -15,7 +15,7 @@ public static class GeneralConfig
+     /// </summary>
+     public static void Load()
+     {
+-        var path = Path.Combine(Kernel.BasePath, "User", "Settings.rs");
++        var path = Path.Combine(UserPaths.Root, "User", "Settings.rs");
+         _config = new Config(path);
+     }
+ 
+diff --git a/Library/RSBot.Core/Config/GlobalConfig.cs b/Library/RSBot.Core/Config/GlobalConfig.cs
+index 1613ab1..a0ba5d1 100644
+--- a/Library/RSBot.Core/Config/GlobalConfig.cs
++++ b/Library/RSBot.Core/Config/GlobalConfig.cs
+@@ -18,7 +18,7 @@ public static class GlobalConfig
+     /// </summary>
+     public static void Load()
+     {
+-        var path = Path.Combine(Kernel.BasePath, "User", ProfileManager.SelectedProfile + ".rs");
++        var path = Path.Combine(UserPaths.Root, "User", ProfileManager.SelectedProfile + ".rs");
+ 
+         _config = new Config(path);
+ 
+diff --git a/Library/RSBot.Core/Config/PlayerConfig.cs b/Library/RSBot.Core/Config/PlayerConfig.cs
+index 3df4fce..013c6fb 100644
+--- a/Library/RSBot.Core/Config/PlayerConfig.cs
++++ b/Library/RSBot.Core/Config/PlayerConfig.cs
+@@ -15,7 +15,7 @@ public static class PlayerConfig
+     /// <summary>
+     ///     The config directory
+     /// </summary>
+-    private static string _configDirectory => Path.Combine(Kernel.BasePath, "User", ProfileManager.SelectedProfile);
++    private static string _configDirectory => Path.Combine(UserPaths.Root, "User", ProfileManager.SelectedProfile);
+ 
+     /// <summary>
+     ///     Load config from file
+diff --git a/Library/RSBot.Core/Log.cs b/Library/RSBot.Core/Log.cs
+index 5b88885..9aa16a5 100644
+--- a/Library/RSBot.Core/Log.cs
++++ b/Library/RSBot.Core/Log.cs
+@@ -1,4 +1,4 @@
+-using System;
++﻿using System;
+ using System.IO;
+ using RSBot.Core.Components;
+ using RSBot.Core.Event;
+@@ -113,7 +113,7 @@ public class Log
+     {
+         Warn(obj.Message);
+ 
+-        var filePath = Path.Combine(Kernel.BasePath, "User", "Logs", "Exceptions", $"{DateTime.Now:dd-MM-yyyy}.txt");
++        var filePath = Path.Combine(UserPaths.Root, "User", "Logs", "Exceptions", $"{DateTime.Now:dd-MM-yyyy}.txt");
+         var directory = Path.GetDirectoryName(filePath);
+ 
+         if (!Directory.Exists(directory))
+diff --git a/Library/RSBot.Core/UserPaths.cs b/Library/RSBot.Core/UserPaths.cs
+new file mode 100644
+index 0000000..1888e9b
+--- /dev/null
++++ b/Library/RSBot.Core/UserPaths.cs
+@@ -0,0 +1,24 @@
++using System;
++using System.IO;
++
++namespace RSBot.Core;
++
++/// <summary>
++/// OasisManager profile isolation at OasisBot 2.10.1 (333392804c241197e4b6895cb21cb3f1bf747ad5).
++/// Only mutable User data is redirected. Kernel.BasePath remains the immutable installation root.
++/// </summary>
++public static class UserPaths
++{
++    public static string Root
++    {
++        get
++        {
++            var configured = Environment.GetEnvironmentVariable("OASISBOT_USER_ROOT");
++            if (string.IsNullOrWhiteSpace(configured))
++                return Path.Combine(Kernel.BasePath, "User");
++            var full = Path.GetFullPath(configured);
++            Directory.CreateDirectory(full);
++            return full;
++        }
++    }
++}
+diff --git a/Plugins/RSBot.General/Components/Accounts.cs b/Plugins/RSBot.General/Components/Accounts.cs
+index eb9bce3..9b3c713 100644
+--- a/Plugins/RSBot.General/Components/Accounts.cs
++++ b/Plugins/RSBot.General/Components/Accounts.cs
+@@ -29,7 +29,7 @@ internal class Accounts
+     ///     Get the data file path
+     /// </summary>
+     private static string _filePath =>
+-        Path.Combine(Kernel.BasePath, "User", ProfileManager.SelectedProfile, "autologin.data");
++        Path.Combine(UserPaths.Root, "User", ProfileManager.SelectedProfile, "autologin.data");
+ 
+     /// <summary>
+     ///     Check the saving directory

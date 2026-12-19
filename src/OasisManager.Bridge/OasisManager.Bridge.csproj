@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OasisManager.Protocol\OasisManager.Protocol.csproj" />
+    <ProjectReference Include="..\OasisManager.Infrastructure\OasisManager.Infrastructure.csproj" />
+    <Reference Include="RSBot.Core"><HintPath>..\..\vendor\RSBot.Core.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

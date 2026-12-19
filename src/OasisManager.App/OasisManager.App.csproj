@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>OasisManager.App</AssemblyName>
+    <Version>0.1.0</Version>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="3.0.5" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <ProjectReference Include="..\OasisManager.Protocol\OasisManager.Protocol.csproj" />
+    <ProjectReference Include="..\OasisManager.Infrastructure\OasisManager.Infrastructure.csproj" />
+    <Content Include="..\OasisManager.Bridge\bin\$(Configuration)\net8.0-windows\OasisManager.Bridge.dll" Link="BotPatch\OasisManager.Bridge.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

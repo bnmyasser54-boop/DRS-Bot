@@ -1,0 +1,49 @@
+name: Release (signed)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+  sign:
+    needs: build
+    if: ${{ vars.OASISMANAGER_ENABLE_SIGNED_RELEASE == 'true' }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: OasisManager-Lite-0.1.0
+      - name: Require protected signing key
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UPDATE_SIGNING_KEY)) { throw 'Protected signing key is not configured; refusing to publish stable update.' }
+          $env:UPDATE_SIGNING_KEY | Set-Content update-key.pem
+      - name: Verify, sign and publish update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $zip = 'OasisManager-Lite-0.1.0.zip'
+          Copy-Item $zip OasisManager-AutoUpdate.zip
+          $sha = (Get-FileHash OasisManager-AutoUpdate.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item OasisManager-AutoUpdate.zip).Length
+          $manifest = @{
+            version='0.1.0'; commit='${{ github.sha }}'; packageName='OasisManager-AutoUpdate.zip';
+            downloadUrl='https://github.com/bnmyasser54-boop/DRS-Bot/releases/download/latest-update/OasisManager-AutoUpdate.zip';
+            sha256=$sha; packageSize=$size; minimumCompatibleManagerVersion='0.1.0';
+            requiredBridgeVersion='0.1.0'; protocolVersion=1;
+            releaseNotesUrl='https://github.com/bnmyasser54-boop/DRS-Bot/releases/tag/latest-update'
+          } | ConvertTo-Json
+          [IO.File]::WriteAllText('update-manifest.json', $manifest)
+          $signature = openssl dgst -sha256 -sign update-key.pem -out update-manifest.sig update-manifest.json
+          if ($LASTEXITCODE -ne 0) { throw 'Manifest signing failed' }
+          $base64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes('update-manifest.sig'))
+          Set-Content update-manifest.sig.hex $base64
+          gh release view latest-update --json tagName *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create latest-update --title 'OasisManager signed update' --notes 'Automatically published only after Windows build/test/package gates.' }
+          gh release upload latest-update OasisManager-AutoUpdate.zip update-manifest.json update-manifest.sig.hex --clobber
+          Remove-Item update-key.pem -Force

@@ -1,0 +1,23 @@
+OasisBot corresponding source and modified-source offer
+======================================================
+
+OasisBot version: 2.10.1
+Upstream commit: 333392804c241197e4b6895cb21cb3f1bf747ad5
+Upstream license: GNU Affero General Public License version 3
+
+The complete corresponding source, including the SDUI submodule, is available at:
+https://github.com/Silkroad-Developer-Community/OasisBot/tree/333392804c241197e4b6895cb21cb3f1bf747ad5
+
+The modifications applied by OasisManager are provided in this distribution under:
+patches/oasisbot-2.10.1-user-root.patch
+
+They redirect mutable User data to OASISBOT_USER_ROOT and make Config.Save atomic.
+No changes are made to automation, network protocol or login behavior.
+
+To reproduce a modified build, clone the pinned commit, initialize its submodules,
+apply the patch with git apply, and build OasisBot.sln in Release/x86 on Windows.
+The full AGPL-3.0 license text accompanies this distribution as LICENSE.
+
+This offer applies to the patched OasisBot binary components distributed with
+OasisManager. OasisManager source is available from the same repository/release
+that provided this document.
