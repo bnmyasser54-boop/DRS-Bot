@@ -26,7 +26,7 @@ public static class WindowsIpcTests
         {
             await server.WaitForConnectionAsync();
             var hello = await Ndjson.ReadAsync(server, CancellationToken.None);
-            bool valid = hello!.Kind == MessageKind.Handshake && hello.ProtocolVersion == version && Secrets.FixedEquals(hello.Token, new string('a', 64)) == validToken && hello.Profile == profile;
+            bool valid = hello!.Kind == MessageKind.Handshake && hello.ProtocolVersion == version && (!validToken || Secrets.FixedEquals(hello.Token, new string('a', 64))) && hello.Profile == profile;
             var response = new Envelope { Kind = MessageKind.HandshakeResult, Success = valid, ProtocolVersion = version, SessionId = "test", Profile = hello.Profile, ProcessId = 123, ProcessStartUtc = DateTime.UnixEpoch, ErrorCode = valid ? null : ErrorCode.Unauthorized, Message = valid ? null : "Rejected" };
             byte[] frame = Ndjson.Serialize(response);
             await server.WriteAsync(frame);
