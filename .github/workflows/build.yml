@@ -21,7 +21,7 @@ jobs:
           Invoke-WebRequest https://github.com/Silkroad-Developer-Community/OasisBot/releases/download/2.10.1/OasisBot-Portable-2.10.1.zip -OutFile bot.zip
           $hash = (Get-FileHash bot.zip -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($hash -ne '80837c76f0146782b18a77ad4d58988df0b408487913c315b314e346df065a84') { throw 'Official release hash mismatch' }
-          Expand-Archive bot.zip -DestinationPath official-bot
+          7z x bot.zip -oofficial-bot -y
           Copy-Item official-bot/RSBot.Core.dll vendor/RSBot.Core.dll
           if ((Get-FileHash official-bot/Data/Plugins/RSBot.Core.dll).Hash -ne (Get-FileHash vendor/RSBot.Core.dll).Hash) { throw 'Duplicate RSBot.Core assemblies differ' }
       - name: Checkout exact upstream source and apply pinned patch
