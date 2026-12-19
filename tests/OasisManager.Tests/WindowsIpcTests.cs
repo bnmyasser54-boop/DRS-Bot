@@ -26,7 +26,7 @@ public static class WindowsIpcTests
         {
             await server.WaitForConnectionAsync();
             var hello = await Ndjson.ReadAsync(server, CancellationToken.None);
-            bool valid = hello!.Kind == MessageKind.Handshake && hello.ProtocolVersion == version && (!validToken || Secrets.FixedEquals(hello.Token, new string('a', 64))) && hello.Profile == profile;
+            bool valid = hello!.Kind == MessageKind.Handshake && hello.ProtocolVersion == ProtocolInfo.Version && Secrets.FixedEquals(hello.Token, new string('a', 64)) && hello.Profile == "Profile 1";
             if (valid != expectSuccess) throw new Exception($"Server expectation mismatch: expected={expectSuccess}, actual={valid}, kind={hello.Kind}, version={hello.ProtocolVersion}, tokenLength={hello.Token?.Length}, profile={hello.Profile}");
             var response = new Envelope { Kind = MessageKind.HandshakeResult, Success = valid, ProtocolVersion = version, SessionId = "test", Profile = hello.Profile, ProcessId = 123, ProcessStartUtc = DateTime.UnixEpoch, ErrorCode = valid ? null : ErrorCode.Unauthorized, Message = valid ? null : "Rejected" };
             byte[] frame = Ndjson.Serialize(response);
