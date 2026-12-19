@@ -37,6 +37,7 @@ jobs:
         shell: pwsh
         run: |
           dotnet build oasisbot/Application/OasisBot/OasisBot.csproj -c Release /p:Platform=x86
+          dotnet build oasisbot/Plugins/RSBot.General/RSBot.General.csproj -c Release /p:Platform=x86
           if (-not (Test-Path oasisbot/Build/OasisBot.exe)) { throw 'Patched OasisBot build missing' }
           New-Item -ItemType Directory -Force patched-bot/Data/Plugins | Out-Null
           Copy-Item oasisbot/Build/RSBot.Core.dll patched-bot/RSBot.Core.dll
