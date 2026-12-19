@@ -26,6 +26,12 @@ Local-first WPF Manager and authenticated Named Pipe Bridge for **OasisBot Porta
 
 No runtime is bundled in Lite. OasisBot and game files are not redistributed in the Lite archive.
 
+## If the EXE does not open
+
+Lite requires the .NET 8 Desktop Runtime. Use **`OasisManager-Full-Portable-0.1.0.zip`** instead: it includes the complete Windows x64 .NET Desktop runtime and needs no .NET installation. Extract the entire ZIP to a short path such as `C:\OasisManager`, then run **`Start-OasisManager.bat`** first. The launcher waits for the application and displays its exit code. The packaged full build includes `coreclr.dll`, `hostfxr.dll`, `hostpolicy.dll`, WPF/WinForms assemblies and `includedFrameworks` in its runtimeconfig. It was packaged but not executed in the Linux build sandbox.
+
+If Windows Defender SmartScreen appears, verify the download source; Properties → Unblock is only appropriate for a file you trust. Do not disable antivirus. If the EXE was quarantined, check your antivirus protection history. Running directly from inside a ZIP or from a network/OneDrive-synchronized folder can also prevent startup; extract locally first.
+
 ## Install and run
 
 1. Download and extract `OasisManager-Lite-0.1.0.zip` into a writable folder.

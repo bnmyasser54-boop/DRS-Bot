@@ -23,6 +23,8 @@ files['patches/oasisbot-2.10.1-user-root.patch'] = pathlib.Path('patches/oasisbo
 files['README.md'] = pathlib.Path('README.md')
 files['QUICKSTART-AR.md'] = pathlib.Path('docs/QUICKSTART-AR.md')
 files['VERIFICATION.md'] = pathlib.Path('docs/VERIFICATION.md')
+if (app / 'coreclr.dll').exists():
+    files['Start-OasisManager.bat'] = pathlib.Path('scripts/Start-OasisManager.bat')
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for name, source in files.items():
         z.write(source, name)
