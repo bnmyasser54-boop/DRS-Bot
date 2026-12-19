@@ -136,7 +136,13 @@ public partial class MainWindow
         session.StatusChanged += status => Dispatcher.Invoke(Refresh);
         session.ConnectionChanged += _ => Dispatcher.Invoke(Refresh);
         try { await session.LaunchAsync(RuntimeRoot, BridgePath, CancellationToken.None); }
-        catch { _sessions.Remove(_profile); session.Dispose(); throw; }
+        catch
+        {
+            _sessions.Remove(_profile);
+            try { if (session.Process is { HasExited: false }) session.Process.Kill(true); } catch { }
+            session.Dispose();
+            throw;
+        }
         session.Process!.Exited += (_, _) => Dispatcher.Invoke(() =>
         {
             if (_sessions.TryGetValue(_profile, out var stale) && ReferenceEquals(stale, session)) { _sessions.Remove(_profile); session.Dispose(); }

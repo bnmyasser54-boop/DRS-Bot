@@ -46,7 +46,8 @@ public static class BotDistribution
         string fingerprint = Fingerprint(source);
         string target = AppPaths.RuntimeRoot(fingerprint);
         string marker = Path.Combine(target, ".complete");
-        if (File.Exists(marker)) return target;
+        string patchHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(patchCore)));
+        if (File.Exists(marker) && File.ReadAllText(marker) == ExpectedVersion + "|" + fingerprint + "|" + patchHash) return target;
         string temp = target + ".staging-" + Guid.NewGuid().ToString("N");
         try
         {
@@ -54,7 +55,7 @@ public static class BotDistribution
             File.Copy(patchCore, Path.Combine(temp, "RSBot.Core.dll"), true);
             File.Copy(patchCore, Path.Combine(temp, "Data", "Plugins", "RSBot.Core.dll"), true);
             File.Copy(patchGeneral, Path.Combine(temp, "Data", "Plugins", "RSBot.General.dll"), true);
-            File.WriteAllText(Path.Combine(temp, ".complete"), ExpectedVersion + "|" + fingerprint);
+            File.WriteAllText(Path.Combine(temp, ".complete"), ExpectedVersion + "|" + fingerprint + "|" + patchHash);
             if (Directory.Exists(target)) Directory.Delete(target, true);
             Directory.Move(temp, target);
             return target;
