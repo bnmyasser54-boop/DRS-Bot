@@ -1,12 +1,13 @@
 import argparse, hashlib, json, pathlib, zipfile
 p = argparse.ArgumentParser()
 p.add_argument('--component', choices=['app', 'bridge'], required=True)
+p.add_argument('--app-dir', default='publish/app')
 p.add_argument('--output', required=True)
 a = p.parse_args()
 root = pathlib.Path('.')
 out = pathlib.Path(a.output)
 if a.component == 'app':
-    inputs = [pathlib.Path('publish/app')]
+    inputs = [pathlib.Path(a.app_dir)]
 else:
     inputs = [pathlib.Path('src/OasisManager.Bridge/bin/Release/net8.0-windows'), pathlib.Path('src/OasisManager.Protocol/bin/Release/net8.0'), pathlib.Path('src/OasisManager.Infrastructure/bin/Release/net8.0')]
 files = {}
