@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
@@ -18,7 +19,7 @@ public static class AppPaths
 public static class ProfileName
 {
     public static bool IsValid(string name) => !string.IsNullOrWhiteSpace(name) && name.Length is >= 1 and <= 48 &&
-        name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ' ') &&
+        name.All(c => (c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9') || c is '-' or '_' or ' ') &&
         !name.Any(c => c is '.' or '/' or '\\' or ':') &&
         name.Trim() == name && !name.Equals("Default", StringComparison.OrdinalIgnoreCase);
     public static string SafeOrThrow(string name)
@@ -41,8 +42,8 @@ public sealed class ProfileLock : IDisposable
         {
             result._stream = new FileStream(AppPaths.ProfileLock(profile), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             result._stream.SetLength(0);
-            var data = Encoding.UTF8.GetBytes($"{Environment.ProcessId}\n{DateTime.UtcNow:O}\n");
-            result._stream.Write(data);
+            var data = Encoding.UTF8.GetBytes($"{Process.GetCurrentProcess().Id}\n{DateTime.UtcNow:O}\n");
+            result._stream.Write(data, 0, data.Length);
             result._stream.Flush(true);
             return result;
         }
@@ -81,7 +82,12 @@ public static class Atomic
         try
         {
             File.WriteAllText(temp, content, new UTF8Encoding(false));
-            if (File.Exists(path)) File.Replace(temp, path, path + ".bak", true); else File.Move(temp, path);
+            if (File.Exists(path))
+            {
+                File.Copy(path, path + ".bak", true);
+                File.Delete(path);
+            }
+            File.Move(temp, path);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
@@ -95,12 +101,22 @@ public static class Atomic
 
 public static class Secrets
 {
-    public static string NewToken() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-    public static string NewSessionId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+    public static string NewToken() => Hashes.Hex(RandomBytes(32));
+    public static string NewSessionId() => Hashes.Hex(RandomBytes(16));
+    private static byte[] RandomBytes(int size)
+    {
+        var data = new byte[size];
+        using var rng = System.Security.Cryptography.RandomNumberGenerator.Create();
+        rng.GetBytes(data);
+        return data;
+    }
     public static bool FixedEquals(string? a, string? b)
     {
         if (a is null || b is null || a.Length != b.Length) return false;
-        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+        byte[] left = Encoding.UTF8.GetBytes(a), right = Encoding.UTF8.GetBytes(b);
+        int difference = 0;
+        for (int i = 0; i < left.Length; i++) difference |= left[i] ^ right[i];
+        return difference == 0;
     }
     public static string Redact(string? text) => System.Text.RegularExpressions.Regex.Replace(text ?? "",
         "(?i)(token|password|authorization|cookie|secret)([\"']?\\s*[:=]\\s*[\"']?)([^\\s\"',}]+)", "$1$2[redacted]");
@@ -117,8 +133,12 @@ public sealed class RotatingLog : IDisposable
         lock (_gate)
         {
             var file = new FileInfo(_path);
-            if (file.Exists && file.Length > _maxBytes) File.Move(_path, _path + ".1", true);
-            File.AppendAllText(_path, $"{DateTime.UtcNow:O}\t{severity}\t{component}\t{Secrets.Redact(message).Replace('\n', ' ').Replace('\r', ' ')}{Environment.NewLine}");
+            if (file.Exists && file.Length > _maxBytes)
+            {
+                if (File.Exists(_path + ".1")) File.Delete(_path + ".1");
+                File.Move(_path, _path + ".1");
+            }
+            File.AppendAllText(_path, $"{DateTime.UtcNow:O}\t{severity}\t{component}\t{Secrets.Redact(message).Replace("\n", " ").Replace("\r", " ")}{Environment.NewLine}");
         }
     }
     public void Dispose() { }

@@ -1,3 +1,5 @@
+using UserControl = System.Windows.Controls.UserControl;
+using Control = System.Windows.Controls.Control;
 using System.Text.Json;
 using System.IO;
 using System.Collections.ObjectModel;
@@ -127,14 +129,14 @@ public sealed class SettingsPanel : UserControl
         chooseBot.Click += (_, _) =>
         {
             var old = bot.Text;
-            var dialog = new OpenFolderDialog { Title = "Select OasisBot 2.10.1 portable folder" };
-            if (dialog.ShowDialog() == true) { try { bot.Text = BotDistribution.ValidateFolder(dialog.FolderName); } catch (Exception ex) { bot.Text = old; MessageBox.Show(ex.Message); } }
+            var dialog = FolderDialog.Create("Select OasisBot 2.10.1 portable folder");
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) { try { bot.Text = BotDistribution.ValidateFolder(dialog.SelectedPath); } catch (Exception ex) { bot.Text = old; MessageBox.Show(ex.Message); } }
         };
         var chooseGame = new Button { Content = "Select Silkroad folder", Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 0, 5) };
         chooseGame.Click += (_, _) =>
         {
-            var dialog = new OpenFolderDialog { Title = "Select the folder containing media.pk2 and data.pk2" };
-            if (dialog.ShowDialog() == true) game.Text = dialog.FolderName;
+            var dialog = FolderDialog.Create("Select the folder containing media.pk2 and data.pk2");
+            if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) game.Text = dialog.SelectedPath;
         };
         var saveButton = new Button { Content = "Save settings", Padding = new Thickness(16, 9, 16, 9), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(170, 179, 194)) };

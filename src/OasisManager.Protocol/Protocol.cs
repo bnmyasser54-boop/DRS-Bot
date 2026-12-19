@@ -162,7 +162,7 @@ public static class SettingCatalog
         {
             "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             "integer" => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var n) && (!definition.Min.HasValue || n >= definition.Min) && (!definition.Max.HasValue || n <= definition.Max),
-            "number" => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var n) && double.IsFinite(n) && (!definition.Min.HasValue || n >= definition.Min) && (!definition.Max.HasValue || n <= definition.Max),
+            "number" => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var n) && !double.IsNaN(n) && !double.IsInfinity(n) && (!definition.Min.HasValue || n >= definition.Min) && (!definition.Max.HasValue || n <= definition.Max),
             "string" => value.ValueKind == JsonValueKind.String && value.GetString()?.Length <= 4096,
             _ => false
         };

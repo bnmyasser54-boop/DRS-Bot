@@ -49,6 +49,14 @@ jobs:
         run: |
           dotnet build src/OasisManager.Bridge/OasisManager.Bridge.csproj -c Release
           dotnet publish src/OasisManager.App/OasisManager.App.csproj -c Release -o publish/app
+      - name: Smoke-test Manager startup on Windows
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath publish/app/OasisManager.App.exe -PassThru
+          Start-Sleep -Seconds 6
+          if ($process.HasExited) { throw "Manager exited during startup with code $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+          Write-Output "Manager stayed running for 6 seconds."
       - name: Package and inspect Lite archive
         shell: pwsh
         run: |

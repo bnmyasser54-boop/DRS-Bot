@@ -33,7 +33,7 @@ public partial class MainWindow
         ApplyTheme();
     }
 
-    private BotSession? Current => _sessions.GetValueOrDefault(_profile);
+    private BotSession? Current => _sessions.TryGetValue(_profile, out var current) ? current : null;
     private string RuntimeRoot => BotDistribution.StageRuntime(_settings.BotFolder, Path.Combine(AppContext.BaseDirectory, "BotPatch"));
     private string BridgePath => Path.Combine(AppContext.BaseDirectory, "BotPatch", "OasisManager.Bridge.dll");
 
@@ -139,7 +139,7 @@ public partial class MainWindow
         catch
         {
             _sessions.Remove(_profile);
-            try { if (session.Process is { HasExited: false }) session.Process.Kill(true); } catch { }
+            try { if (session.Process is { HasExited: false }) session.Process.Kill(); } catch { }
             session.Dispose();
             throw;
         }

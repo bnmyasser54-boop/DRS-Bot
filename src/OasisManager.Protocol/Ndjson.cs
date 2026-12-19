@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Text;
 using System.Text.Json;
 using OasisManager.Protocol;
@@ -17,43 +16,47 @@ public static class Ndjson
     // Returns null at EOF. A line without LF at EOF is rejected rather than silently accepted.
     public static async Task<Envelope?> ReadAsync(Stream stream, CancellationToken cancellationToken)
     {
-        var buffer = new ArrayBufferWriter<byte>(1024);
+        using var buffer = new MemoryStream(1024);
         var one = new byte[1];
         while (true)
         {
             int read;
-            try { read = await stream.ReadAsync(one.AsMemory(), cancellationToken).ConfigureAwait(false); }
+            try { read = await stream.ReadAsync(one, 0, 1, cancellationToken).ConfigureAwait(false); }
             catch (OperationCanceledException) { throw; }
             catch (IOException ex) { throw new ProtocolViolation(ErrorCode.NotConnected, "Connection closed.", ex); }
             if (read == 0)
             {
-                if (buffer.WrittenCount == 0) return null;
+                if (buffer.Length == 0) return null;
                 throw new ProtocolViolation(ErrorCode.InvalidMessage, "Unterminated frame.");
             }
             if (one[0] == '\n')
             {
-                if (buffer.WrittenCount == 0 || buffer.WrittenSpan.IndexOf((byte)'\r') >= 0)
+                if (buffer.Length == 0 || buffer.ToArray().AsSpan().IndexOf((byte)'\r') >= 0)
                     throw new ProtocolViolation(ErrorCode.InvalidMessage, "Empty or invalid frame.");
                 try
                 {
-                    var message = JsonSerializer.Deserialize<Envelope>(buffer.WrittenSpan, ProtocolInfo.Json);
+                    var message = JsonSerializer.Deserialize<Envelope>(buffer.ToArray(), ProtocolInfo.Json);
                     if (message == null) throw new ProtocolViolation(ErrorCode.InvalidMessage, "Null frame.");
                     Validate(message);
                     return message;
                 }
                 catch (JsonException ex) { throw new ProtocolViolation(ErrorCode.InvalidMessage, "Malformed JSON.", ex); }
             }
-            if (buffer.WrittenCount >= ProtocolInfo.MaxFrameBytes) throw new ProtocolViolation(ErrorCode.InvalidMessage, "Frame too large.");
-            buffer.Write(one);
+            if (buffer.Length >= ProtocolInfo.MaxFrameBytes) throw new ProtocolViolation(ErrorCode.InvalidMessage, "Frame too large.");
+            buffer.WriteByte(one[0]);
         }
     }
 
+    private static bool IsCorrelationChar(char c) =>
+        c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_';
+
     public static void Validate(Envelope message)
     {
-        if (!Enum.IsDefined(message.Kind)) throw new ProtocolViolation(ErrorCode.InvalidMessage, "Unknown message kind.");
+        if (!Enum.IsDefined(typeof(MessageKind), message.Kind)) throw new ProtocolViolation(ErrorCode.InvalidMessage, "Unknown message kind.");
         if (message.Kind is MessageKind.Request or MessageKind.Response)
         {
-            if (string.IsNullOrWhiteSpace(message.CorrelationId) || message.CorrelationId.Length > 64 || message.CorrelationId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_'))
+            string correlationId = message.CorrelationId ?? "";
+            if (correlationId.Length is 0 or > 64 || correlationId.Any(char.IsWhiteSpace) || correlationId.Any(c => !IsCorrelationChar(c)))
                 throw new ProtocolViolation(ErrorCode.InvalidMessage, "Invalid correlation ID.");
         }
         if (message.Kind == MessageKind.Request && !Operations.All.Contains(message.Operation ?? ""))

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -23,8 +22,13 @@ public static class BotDistribution
         if (version.FileMajorPart != 2 || version.FileMinorPart != 10 || version.FileBuildPart != 1 || version.FilePrivatePart != 0)
             throw new InvalidDataException($"Expected OasisBot 2.10.1, found {version.FileVersion}.");
         using var stream = File.OpenRead(exe);
-        using var pe = new PEReader(stream);
-        if (pe.PEHeaders.CoffHeader.Machine != Machine.I386) throw new InvalidDataException("OasisBot must be x86.");
+        using var reader = new BinaryReader(stream);
+        stream.Position = 0x3c;
+        int peOffset = reader.ReadInt32();
+        if (peOffset <= 0 || peOffset > stream.Length - 6) throw new InvalidDataException("Invalid OasisBot executable.");
+        stream.Position = peOffset;
+        if (reader.ReadUInt32() != 0x00004550 || reader.ReadUInt16() != 0x014c)
+            throw new InvalidDataException("OasisBot must be x86.");
         return root;
     }
 
@@ -33,7 +37,7 @@ public static class BotDistribution
         using var sha = SHA256.Create();
         using var stream = File.OpenRead(Path.Combine(root, "OasisBot.exe"));
         var hash = sha.ComputeHash(stream);
-        return Convert.ToHexString(hash)[..16].ToLowerInvariant();
+        return Hashes.Hex(hash).Substring(0, 16).ToLowerInvariant();
     }
 
     // Stage an immutable runtime; never write into the selected/user installation.
@@ -46,7 +50,7 @@ public static class BotDistribution
         string fingerprint = Fingerprint(source);
         string target = AppPaths.RuntimeRoot(fingerprint);
         string marker = Path.Combine(target, ".complete");
-        string patchHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(patchCore)));
+        string patchHash = Hashes.Sha256File(patchCore);
         if (File.Exists(marker) && File.ReadAllText(marker) == ExpectedVersion + "|" + fingerprint + "|" + patchHash) return target;
         string temp = target + ".staging-" + Guid.NewGuid().ToString("N");
         try
@@ -69,7 +73,7 @@ public static class BotDistribution
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         if (File.Exists(destination))
         {
-            if (Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(destination))) == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(bridgePath)))) return;
+            if (Hashes.Sha256File(destination) == Hashes.Sha256File(bridgePath)) return;
             File.Copy(destination, destination + ".bak-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"));
         }
         File.Copy(bridgePath, destination, true);
@@ -94,12 +98,12 @@ public static class BotDistribution
         foreach (var dir in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
         {
             if (dir.Equals(Path.Combine(source, "User"), StringComparison.OrdinalIgnoreCase) || dir.StartsWith(Path.Combine(source, "User") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, dir)));
+            Directory.CreateDirectory(Path.Combine(target, Paths.Relative(source, dir)));
         }
         foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
             if (file.StartsWith(Path.Combine(source, "User") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)), false);
+            File.Copy(file, Path.Combine(target, Paths.Relative(source, file)), false);
         }
     }
 }
@@ -127,8 +131,12 @@ public sealed class BotSession : IDisposable
             CreateNoWindow = false
         };
         // Profile is not a secret. Token/session/path are supplied only through the child environment, never argv.
+#if NETSTANDARD2_0
+        start.Arguments = "--profile \"" + Profile + "\"";
+#else
         start.ArgumentList.Add("--profile");
         start.ArgumentList.Add(Profile);
+#endif
         start.Environment["OASISBOT_USER_ROOT"] = AppPaths.ProfileRoot(Profile);
         start.Environment["OASISBOT_BRIDGE_PIPE"] = PipeName;
         start.Environment["OASISBOT_BRIDGE_TOKEN"] = Token;
@@ -164,13 +172,22 @@ public sealed class BotSession : IDisposable
         }
         if (!process.HasExited && process.CloseMainWindow())
         {
-            using var gracefulTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            gracefulTimeout.CancelAfter(TimeSpan.FromSeconds(10));
-            try { await process.WaitForExitAsync(gracefulTimeout.Token); } catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; } catch (OperationCanceledException) { }
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!process.HasExited && DateTime.UtcNow < deadline && !token.IsCancellationRequested)
+                Thread.Sleep(100);
+            token.ThrowIfCancellationRequested();
         }
         if (!process.HasExited && !force) throw new InvalidOperationException("The bot did not close gracefully. Use Force terminate only if necessary.");
-        if (!process.HasExited) process.Kill(true);
-        await process.WaitForExitAsync(token);
+        if (!process.HasExited)
+        {
+#if NETSTANDARD2_0
+            process.Kill();
+#else
+            process.Kill(true);
+#endif
+        }
+        await Task.Run(() => process.WaitForExit(15000), token);
+        if (!process.HasExited) throw new TimeoutException("OasisBot did not exit.");
     }
 
     public void Dispose()

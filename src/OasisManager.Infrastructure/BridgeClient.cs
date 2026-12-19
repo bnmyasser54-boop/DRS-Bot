@@ -54,8 +54,10 @@ public sealed class BridgeClient : IAsyncDisposable
             {
                 var message = await Ndjson.ReadAsync(stream, CancellationToken.None).ConfigureAwait(false);
                 if (message == null) break;
-                if (message.Kind == MessageKind.Response && message.CorrelationId != null && _pending.Remove(message.CorrelationId, out var tcs)) tcs.TrySetResult(message);
-                else if (message.Kind == MessageKind.Event)
+                TaskCompletionSource<Envelope>? tcs = null;
+                if (message.Kind == MessageKind.Response && message.CorrelationId != null && _pending.TryGetValue(message.CorrelationId, out tcs)) tcs.TrySetResult(message);
+                if (tcs != null) _pending.Remove(message.CorrelationId!);
+                if (message.Kind == MessageKind.Event)
                 {
                     EventReceived?.Invoke(message);
                     if (message.Event == "status.changed" && message.Payload.ValueKind == JsonValueKind.Object)
@@ -93,10 +95,10 @@ public sealed class BridgeClient : IAsyncDisposable
             try
             {
                 await WriteAsync(new Envelope { Kind = MessageKind.Request, Operation = operation, CorrelationId = correlation, Payload = payload == null ? default : JsonSerializer.SerializeToElement(payload, ProtocolInfo.Json) }, timeout.Token).ConfigureAwait(false);
-                return await tcs.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
+                return await Tasks.WithTimeout(tcs.Task, timeoutMs / 1000, timeout.Token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) { _pending.Remove(correlation, out _); throw new TimeoutException("The Bridge did not respond in time."); }
-            finally { _pending.Remove(correlation, out _); }
+            catch (OperationCanceledException) { _pending.Remove(correlation); throw new TimeoutException("The Bridge did not respond in time."); }
+            finally { _pending.Remove(correlation); }
         }
     }
 
@@ -105,7 +107,18 @@ public sealed class BridgeClient : IAsyncDisposable
         if (_stream == null) throw new IOException("Pipe is closed.");
         byte[] frame = Ndjson.Serialize(message);
         await _writeGate.WaitAsync(token).ConfigureAwait(false);
-        try { await _stream.WriteAsync(frame.AsMemory(), token).ConfigureAwait(false); await _stream.WriteAsync("\n"u8.ToArray(), token).ConfigureAwait(false); await _stream.FlushAsync(token).ConfigureAwait(false); }
+        try
+        {
+            byte[] newline = [10];
+#if NETSTANDARD2_0
+        await _stream.WriteAsync(frame, 0, frame.Length, token).ConfigureAwait(false);
+        await _stream.WriteAsync(newline, 0, 1, token).ConfigureAwait(false);
+#else
+        await _stream.WriteAsync(frame.AsMemory(), token).ConfigureAwait(false);
+        await _stream.WriteAsync(newline.AsMemory(), token).ConfigureAwait(false);
+#endif
+        await _stream.FlushAsync(token).ConfigureAwait(false);
+        }
         finally { _writeGate.Release(); }
     }
 
@@ -113,8 +126,13 @@ public sealed class BridgeClient : IAsyncDisposable
     {
         Connected = false;
         ConnectionChanged?.Invoke(false);
-        if (_stream != null) { await _stream.DisposeAsync().ConfigureAwait(false); _stream = null; }
-        if (_reader != null) await _reader.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+#if NETSTANDARD2_0
+        _stream?.Dispose();
+#else
+        if (_stream != null) await _stream.DisposeAsync().ConfigureAwait(false);
+#endif
+        _stream = null;
+        if (_reader != null) await Tasks.WithTimeout(_reader, 2, CancellationToken.None).ConfigureAwait(false);
         foreach (var pending in _pending.Values) pending.TrySetCanceled();
         _pending.Clear();
         _writeGate.Dispose();

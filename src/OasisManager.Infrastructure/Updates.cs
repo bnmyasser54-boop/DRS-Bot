@@ -11,12 +11,20 @@ public static class UpdateVerifier
     public static void VerifyManifest(string json, string signatureBase64, string publicKeyPem)
     {
         using RSA rsa = RSA.Create();
+#if NETSTANDARD2_0
+        throw new PlatformNotSupportedException("Signed updates require the net8.0 Manager runtime. The net48 Manager has automatic updates disabled.");
+#else
         rsa.ImportFromPem(publicKeyPem);
+#endif
+#if NETSTANDARD2_0
+        throw new PlatformNotSupportedException("Signed updates require the net8.0 Manager runtime. The net48 Manager has automatic updates disabled.");
+#else
         byte[] data = Encoding.UTF8.GetBytes(json);
         byte[] signature = Convert.FromBase64String(signatureBase64);
         if (!rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
             throw new CryptographicException("Update manifest signature is invalid.");
         _ = JsonSerializer.Deserialize<UpdateManifest>(json) ?? throw new CryptographicException("Empty manifest.");
+#endif
     }
 
     public static UpdateManifest VerifyPackage(UpdateManifest manifest, string packagePath, string publicKeyPem)
@@ -27,7 +35,7 @@ public static class UpdateVerifier
             throw new InvalidDataException("Invalid update package metadata.");
         var file = new FileInfo(packagePath);
         if (file.Length != manifest.PackageSize) throw new InvalidDataException("Update size mismatch.");
-        string actual = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(packagePath))).ToLowerInvariant();
+        string actual = Hashes.Sha256File(packagePath).ToLowerInvariant();
         if (!actual.Equals(manifest.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Update hash mismatch.");
         return manifest;
     }
@@ -35,7 +43,7 @@ public static class UpdateVerifier
 
 public static class SafeArchive
 {
-    public static void ExtractPackage(string zipPath, string stagingRoot, IReadOnlySet<string> allowedFiles)
+    public static void ExtractPackage(string zipPath, string stagingRoot, IReadOnlyCollection<string> allowedFiles)
     {
         Directory.CreateDirectory(stagingRoot);
         using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
@@ -44,9 +52,9 @@ public static class SafeArchive
         foreach (var entry in zip.Entries)
         {
             string full = Path.GetFullPath(Path.Combine(stagingRoot, entry.FullName));
-            if (!full.StartsWith(root, StringComparison.Ordinal) || entry.FullName.Contains('\\') || entry.FullName.StartsWith('/'))
+            if (!full.StartsWith(root, StringComparison.Ordinal) || entry.FullName.Contains("\\") || entry.FullName.StartsWith("/"))
                 throw new InvalidDataException("Unsafe archive entry.");
-            if (entry.FullName.EndsWith('/')) continue;
+            if (entry.FullName.EndsWith("/", StringComparison.Ordinal)) continue;
             if (!allowedFiles.Contains(entry.FullName)) throw new InvalidDataException("Unexpected update file: " + entry.FullName);
             total += entry.Length;
             if (total > 256L * 1024 * 1024 || entry.Length > 64L * 1024 * 1024) throw new InvalidDataException("Expanded archive is too large.");
